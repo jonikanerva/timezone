@@ -225,8 +225,15 @@ None.
 - P3, P5, P6: `make test-all` (lint, zero-warning build, entitlements
   check of the source file and the signed app, Swift Testing with at least
   one test, `gitleaks git` over committed history).
-- **Gaps:** no CI (local checks are the gate), no UI automation (manual
-  check list below), no package scanner while zero external packages exist.
+- **CI:** an Xcode Cloud workflow builds and tests the scheme `timezone`.
+  App Store Connect holds the workflow settings.
+  `timezone.xcodeproj/xcshareddata/xcodecloud/manifest.json` holds the
+  identifiers of the Xcode Cloud product. The workflow is not a required
+  check.
+- **Gaps:** Xcode Cloud does not run lint, the entitlements check,
+  `gitleaks`, or the warnings-as-errors build, so `make test-all` on the
+  local Mac is the gate. No UI automation (manual check list below). No
+  package scanner while zero external packages exist.
 
 **Manual check list** (macOS 27.2, run when a change touches the UI):
 
@@ -348,4 +355,5 @@ None.
 - **Dependencies:** adopt a new stable Xcode release after `make test-all`
   passes on it. Update the pins in §1 and in `Makefile`.
 - **Infrastructure:** GitHub Releases hosts the zip. The Apple notary
-  service notarizes it. The app itself uses no service.
+  service notarizes it. Xcode Cloud builds and tests the app (§14). The app
+  itself uses no service.
