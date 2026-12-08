@@ -20,7 +20,6 @@ APP_ENTITLEMENTS := build/entitlements
 ALLOWED_ENTITLEMENT := com.apple.security.app-sandbox
 IGNORED_ENTITLEMENT := com.apple.security.get-task-allow
 TEST_RESULTS := build/TestResults.xcresult
-TEST_SUMMARY := build/test-summary.json
 SWIFT_SOURCES := timezone Packages scripts
 # Release inputs. Give them on the command line or in the environment, never
 # in a committed file: make release TEAM_ID=<team identifier>
@@ -36,13 +35,16 @@ SWIFT_FORMAT := xcrun swift-format
 GITLEAKS := mise x gitleaks@$(GITLEAKS_VERSION) -- gitleaks
 XCODEBUILD := $(NICE) xcodebuild -project $(PROJECT) -scheme $(SCHEME) \
 	-destination '$(DESTINATION)' -derivedDataPath $(DERIVED_DATA)
+# The project sets the same values (STACK.md §1). The command line also
+# applies them to the package targets.
 STRICT_SETTINGS := SWIFT_TREAT_WARNINGS_AS_ERRORS=YES GCC_TREAT_WARNINGS_AS_ERRORS=YES
 
-.PHONY: setup format lint build test light test-all gitleaks entitlements release release-dry-run install
+.PHONY: setup format lint build test light test-all gitleaks entitlements entitlements-source \
+	entitlements-app release release-dry-run install
 
 # GNU Make 3.81 (the macOS default) ignores .SHELLFLAGS. For this reason, the
-# test and entitlements recipes start with "set -euo pipefail". Targets run
-# one at a time, in the order of their prerequisites.
+# entitlements recipes start with "set -euo pipefail". Targets run one at a
+# time, in the order of their prerequisites.
 .NOTPARALLEL:
 
 setup:
@@ -66,33 +68,24 @@ lint:
 build:
 	$(XCODEBUILD) $(STRICT_SETTINGS) build
 
-# Fails when the test run has zero tests or no passed test.
+# The script fails when the test run has zero tests or no passed test.
 test:
 	rm -rf $(TEST_RESULTS)
 	$(XCODEBUILD) $(STRICT_SETTINGS) -resultBundlePath $(TEST_RESULTS) test
-	@set -euo pipefail; \
-	xcrun xcresulttool get test-results summary --path $(TEST_RESULTS) --compact > $(TEST_SUMMARY); \
-	total="$$(plutil -extract totalTestCount raw -o - $(TEST_SUMMARY))"; \
-	passed="$$(plutil -extract passedTests raw -o - $(TEST_SUMMARY))"; \
-	result="$$(plutil -extract result raw -o - $(TEST_SUMMARY))"; \
-	if [[ "$$result" != Passed || "$$total" -lt 1 || "$$passed" -lt 1 ]]; then \
-		echo "error: the test run must pass at least one test, found: $$result, $$total tests, $$passed passed" >&2; \
-		exit 1; \
-	fi; \
-	echo "test: $$result, $$total tests, $$passed passed"
+	@ci_scripts/check-test-count.sh $(TEST_RESULTS)
 
-light: lint
+light: lint gitleaks
 	cd $(PACKAGE) && $(NICE) swift test --scratch-path $(PACKAGE_SCRATCH)
 
 gitleaks:
 	$(GITLEAKS) git --redact --no-banner .
 
-# Checks the source entitlements file and the signed app from make build.
-# The signed app must hold exactly one entitlement with a true value: the app
-# sandbox. Xcode adds get-task-allow to Debug builds, so the check ignores it.
-# Run this check after make build and before make test, because the test
-# build adds temporary keys to the Debug app.
-entitlements:
+# Checks the source entitlements file and then the signed app from make build.
+entitlements: entitlements-source entitlements-app
+
+# The source entitlements file must hold only the app sandbox key. This check
+# needs no build.
+entitlements-source:
 	@set -euo pipefail; \
 	expected='{"$(ALLOWED_ENTITLEMENT)":true}'; \
 	actual="$$(plutil -convert json -o - $(ENTITLEMENTS))"; \
@@ -100,6 +93,13 @@ entitlements:
 		echo "error: $(ENTITLEMENTS) must hold only the app sandbox key, found: $$actual" >&2; \
 		exit 1; \
 	fi
+	@echo "entitlements: $(ENTITLEMENTS) holds only $(ALLOWED_ENTITLEMENT)"
+
+# The signed app must hold exactly one entitlement with a true value: the app
+# sandbox. Xcode adds get-task-allow to Debug builds, so the check ignores it.
+# Run this check after make build and before make test, because the test
+# build adds temporary keys to the Debug app.
+entitlements-app:
 	@set -euo pipefail; \
 	if [[ ! -d "$(APP)" ]]; then \
 		echo "error: $(APP) is missing; fix: run make build" >&2; \
@@ -128,7 +128,7 @@ entitlements:
 		echo "error: $(APP) must hold only $(ALLOWED_ENTITLEMENT) as a true entitlement, found: $$found" >&2; \
 		exit 1; \
 	fi
-	@echo "entitlements: $(ENTITLEMENTS) and the signed app hold only $(ALLOWED_ENTITLEMENT)"
+	@echo "entitlements: the signed app holds only $(ALLOWED_ENTITLEMENT)"
 
 test-all: lint build entitlements test gitleaks
 
