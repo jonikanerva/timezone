@@ -8,7 +8,8 @@
 # Usage: ci_scripts/check-test-count.sh <path to the .xcresult bundle>
 #
 # Exit codes: 0 pass, 2 wrong usage, 3 no result bundle, 4 no readable
-# summary, 5 a summary without a needed value, 6 a result that is not Passed,
+# summary, 5 a summary without a needed value or with a count that is not a
+# non-negative integer, 6 a result that is not Passed,
 # 7 zero tests, 8 zero passed tests, 9 no temporary file. In Xcode Cloud,
 # the log bundle of the run holds the output (ci_post_xcodebuild.log).
 set -eu
@@ -37,13 +38,28 @@ if ! xcrun xcresulttool get test-results summary --path "$bundle" --compact > "$
     exit 4
 fi
 
-if ! total="$(plutil -extract totalTestCount raw -o - "$summary")" ||
-    ! passed="$(plutil -extract passedTests raw -o - "$summary")" ||
-    ! result="$(plutil -extract result raw -o - "$summary")"; then
+lacks_value() {
     echo "error: the test summary of $bundle lacks a needed value:" >&2
     cat "$summary" >&2
     exit 5
+}
+
+# A count must be an integer value. Without -expect integer, plutil prints the
+# length of an array or a dictionary as the raw value.
+if ! total="$(plutil -extract totalTestCount raw -expect integer -o - "$summary")" ||
+    ! passed="$(plutil -extract passedTests raw -expect integer -o - "$summary")" ||
+    ! result="$(plutil -extract result raw -o - "$summary")"; then
+    lacks_value
 fi
+
+# A count must also be non-negative. The digit check also keeps the integer
+# comparison below safe: an error in an if condition does not stop the script
+# under set -e, and the script then exits 0.
+for count in "$total" "$passed"; do
+    case "$count" in
+        '' | *[!0-9]*) lacks_value ;;
+    esac
+done
 
 code=0
 if [ "$result" != Passed ]; then

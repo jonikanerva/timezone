@@ -11,11 +11,16 @@ if [ "${CI_XCODEBUILD_ACTION:-}" != "test-without-building" ]; then
     exit 0
 fi
 
-# A failed xcodebuild already fails the action.
-if [ "${CI_XCODEBUILD_EXIT_CODE:-}" != "0" ]; then
-    echo "ci_post_xcodebuild: xcodebuild failed, no test count check"
-    exit 0
-fi
+# A failed xcodebuild already fails the action, so a nonzero integer exit code
+# skips the count check. Any other value, also an unset or empty one, runs the
+# count check.
+case "${CI_XCODEBUILD_EXIT_CODE:-}" in
+    '' | *[!0-9]*) ;;
+    *[1-9]*)
+        echo "ci_post_xcodebuild: xcodebuild failed, no test count check"
+        exit 0
+        ;;
+esac
 
 # This step holds only the ci_scripts folder, so the count script is in the
 # folder of this script.
