@@ -28,15 +28,30 @@ vulnerability rules of `DOCTRINE.md` P7.
 
 ## Xcode and verification
 
-Build, test, and project changes go through the Xcode MCP tools
-(`mcp__xcode__*`). Keep `timezone.xcodeproj` open in Xcode for these tools.
-The `Makefile` targets are the command-line entry points. `STACK.md` §3 maps
-them to `$FORMAT_CMD`, `$LINT_CMD`, `$BUILD_CMD`, `$TEST_CMD`, and
-`$VERIFY_CMD`. Never invent a successful command. Run the full `$VERIFY_CMD`
-once for each version to merge, as `DOCTRINE.md` P9 assigns it.
+Project changes go through the Xcode MCP tools (`mcp__xcode__*`). Keep
+`timezone.xcodeproj` open in Xcode for these tools. The `Makefile` targets
+are the command-line entry points. `STACK.md` §3 maps them to
+`$FORMAT_CMD`, `$LINT_CMD`, `$BUILD_CMD`, `$TEST_CMD`, and `$VERIFY_CMD`.
+Never invent a successful command.
+
+During development, run `make light` only, and do not build or test the
+app on the local Mac: no `make build`, `make test`, or `make test-all`, and
+no Xcode MCP `BuildProject` or `RunAllTests`. The exceptions are the
+fallback below and a local check that `STACK.md` §3 names under "Tests that
+CI does not run". Compile errors of the app target show in the cloud run.
+
+The Xcode Cloud workflow `Pull Request Gate` is the full verification run
+of each version to merge that needs a full run under `DOCTRINE.md` P6
+(`DOCTRINE.md` P6 and P9, `STACK.md` §3 Xcode Cloud). Before merge, the lead confirms its success on the PR head and
+records the head SHA and the fetched `origin/main` SHA. The reviewer
+confirms it for a change with a high-class part. When Xcode Cloud is not
+available, the full `$VERIFY_CMD` runs locally as the fallback. The lead
+tells the owner about a fallback.
 
 A review PASS covers the reviewed version only. Before merge, confirm the PR
-head, the base, the required checks, and the review. Do not change repository
+head, the base, the required checks, and the review. Xcode Cloud is the only
+CI. Its gate is a contract rule that the lead checks, not a required check
+in GitHub. Do not create another CI pipeline. Do not change repository
 settings.
 
 ## Git and audit trail
