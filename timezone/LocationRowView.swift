@@ -182,3 +182,7 @@ private struct RenameField: View {
         .frame(width: 320)
     }
 #endif
+
+private func redProofWarning() {
+    let unused = 1
+}
