@@ -27,7 +27,8 @@ Technology, commands, and evidence. Use with `DOCTRINE.md` and `CLAUDE.md`.
     `timezone` target (`CODE_SIGN_*`, `ENABLE_APP_SANDBOX`,
     `ENABLE_HARDENED_RUNTIME`).
   - The release path (§15).
-  - The check gates: `Makefile` and `.swift-format`.
+  - The check gates: `Makefile`, `.swift-format`, `ci_scripts/`, and the
+    Xcode Cloud workflow (§3).
 - Every other surface has the light class.
 - **Critical path:** the main actor, one display frame. The app uses
   `TimezoneCore` for the panel logic. `TimezoneCore` imports no AppKit and no
@@ -45,9 +46,11 @@ Technology, commands, and evidence. Use with `DOCTRINE.md` and `CLAUDE.md`.
 - **Language mode:** `SWIFT_VERSION = 6.0`, `SWIFT_STRICT_CONCURRENCY =
   complete`, `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor` in the app target.
   The package uses tools version 6.4 and `swiftLanguageModes: [.v6]`.
-- **Warnings:** `make build` and `make test` set
-  `SWIFT_TREAT_WARNINGS_AS_ERRORS=YES`. The package treats all warnings as
-  errors. `BuildProject` in Xcode reports warnings but does not fail on them.
+- **Warnings:** the project sets `SWIFT_TREAT_WARNINGS_AS_ERRORS = YES` and
+  `GCC_TREAT_WARNINGS_AS_ERRORS = YES` for both targets, so each build fails
+  on a warning: `BuildProject` in Xcode, Xcode Cloud, and `make`. `make
+  build` and `make test` also set both values on the command line. The
+  package treats all warnings as errors.
 - **Minimum runtime:** macOS 27.0 (`MACOSX_DEPLOYMENT_TARGET = 27.0`,
   package platform `.macOS(.v27)`). `SUPPORTED_PLATFORMS = macosx`.
 - **Package manager:** SwiftPM. Zero external (third-party) packages, so no
@@ -110,22 +113,26 @@ state. The app layer injects the time source and the user's time zone.
 | (release)     | `make release-dry-run` | the release build path, ad hoc signed, not distributable (§15)           |
 | (install)     | `make install`         | the dry-run release build, copied to `/Applications` (§15)               |
 
-**Test count:** `make test` reads the test result summary. The target fails
-when the run has zero tests or zero passed tests.
+**Test count:** `ci_scripts/check-test-count.sh <result bundle>` reads the
+test result summary. The script fails when the result is not `Passed`, or when
+the run has zero tests or zero passed tests. `make test` and
+`ci_scripts/ci_post_xcodebuild.sh` call the script.
 
-**Entitlements check:** `make entitlements` checks two things. The source
-file `timezone/timezone.entitlements` must hold only
-`com.apple.security.app-sandbox`. The signed Debug app from `make build` must
-hold exactly one entitlement with a true value:
-`com.apple.security.app-sandbox`. The check ignores
+**Entitlements check:** `make entitlements` runs two checks in this order.
+`make entitlements-source` is the source check: the file
+`timezone/timezone.entitlements` must hold only
+`com.apple.security.app-sandbox`. The source check needs no build.
+`make entitlements-app` is the signed-app check: the signed Debug app from
+`make build` must hold exactly one entitlement with a true value:
+`com.apple.security.app-sandbox`. The signed-app check ignores
 `com.apple.security.get-task-allow`, because Xcode adds it to Debug builds.
-The second check also finds entitlements that come from capability build
-settings, for example `ENABLE_OUTGOING_NETWORK_CONNECTIONS`. Run the check
-after `make build` and before `make test`, because the test build adds
-temporary keys to the Debug app. `make test-all` uses this order.
+The signed-app check also finds entitlements that come from capability build
+settings, for example `ENABLE_OUTGOING_NETWORK_CONNECTIONS`. Run the
+signed-app check after `make build` and before `make test`, because the test
+build adds temporary keys to the Debug app. `make test-all` uses this order.
 
-**Fast check:** `make light` runs `make lint` and `swift test` in
-`Packages/TimezoneCore`. It does not build the app.
+**Fast check:** `make light` runs `make lint`, `make gitleaks`, and
+`swift test` in `Packages/TimezoneCore`. It does not build the app.
 
 In Xcode, `BuildProject` and `RunAllTests` run the scheme `timezone`. The
 `Makefile` writes output to `build/` and runs heavy commands with `nice -n 19`.
@@ -138,6 +145,48 @@ resolution, the module cache, and the nested `sandbox-exec` of SwiftPM are
 blocked). Run these four targets outside the sandbox. Outside the sandbox
 all targets pass. In the sandbox, `nice` prints
 `setpriority: Operation not permitted` and runs at normal priority.
+
+### Xcode Cloud
+
+- **Gate:** the cloud run is not the gate. `make test-all` is `$VERIFY_CMD`
+  and the gate (`DOCTRINE.md` P6 and P9).
+- **Workflow:** the workflow `Pull Request Gate` of the Xcode Cloud product
+  `timezone`. Apple's server holds the workflow, not the repository. Xcode
+  27.2, with no clean build. One action, `Test - macOS`, uses the scheme
+  `timezone`.
+- **Start:** a run starts when a pull request that targets `main` opens or
+  gets a push. A newer run cancels an older run of the same pull request.
+  The open of a draft pull request starts no run. A pull request that
+  changes only Markdown files (`.md`) starts no run. No workflow starts on a
+  push to `main`.
+- **Work:** one run does these checks: the lint, the source entitlements
+  check, the build with warnings as errors (§1), the unit tests, and the
+  test count check.
+- **Not in the run:** the signed-app entitlements check and `gitleaks`. Run
+  the signed-app check on the local Mac (`make build`, then `make
+  entitlements`) when a change touches `timezone.xcodeproj/` or
+  `timezone/timezone.entitlements`. `make light` runs `gitleaks`.
+- **Repository parts:** Xcode Cloud runs `xcodebuild` itself, in two steps:
+  `build-for-testing`, then `test-without-building`.
+  `ci_scripts/ci_post_clone.sh` runs `make lint` and `make
+  entitlements-source` in the `build-for-testing` step only.
+  `ci_scripts/ci_post_xcodebuild.sh` runs `ci_scripts/check-test-count.sh`
+  on the result bundle after a successful `test-without-building` step. A
+  failed script fails the run. The log bundle of a run holds the script
+  output. The `test-without-building` step holds only `ci_scripts/` and
+  does not set `CI_PRIMARY_REPOSITORY_PATH`, so each file that a CI script
+  needs is in that folder.
+  `timezone.xcodeproj/xcshareddata/xcodecloud/manifest.json` holds the
+  identifiers of the Xcode Cloud product.
+- **Result:** Xcode Cloud reports each run as checks on the PR in GitHub
+  (`gh pr checks <N>`). The build report in Xcode or in App Store Connect
+  holds the logs and the test results.
+- **Quota:** the plan gives 25 compute hours each month. The `feeder`
+  project uses the same quota. To keep the runs few, push to a PR only
+  after `make light` passes, and push related commits together.
+- **Change:** edit the workflow in Xcode or in App Store Connect. An edit
+  through the App Store Connect API must send every start condition,
+  because a request that names one start condition removes the others.
 
 **Freshness and vulnerability checks:** compare Xcode 27.2 (27B52) with
 the latest stable Xcode release and with Apple security releases. Zero
@@ -225,13 +274,10 @@ None.
 - P3, P5, P6: `make test-all` (lint, zero-warning build, entitlements
   check of the source file and the signed app, Swift Testing with at least
   one test, `gitleaks git` over committed history).
-- **CI:** an Xcode Cloud workflow builds and tests the scheme `timezone`.
-  App Store Connect holds the workflow settings.
-  `timezone.xcodeproj/xcshareddata/xcodecloud/manifest.json` holds the
-  identifiers of the Xcode Cloud product. The workflow is not a required
-  check.
-- **Gaps:** Xcode Cloud does not run lint, the entitlements check,
-  `gitleaks`, or the warnings-as-errors build, so `make test-all` on the
+- **CI:** the Xcode Cloud workflow `Pull Request Gate` (§3, Xcode Cloud).
+  The workflow is not a required check.
+- **Gaps:** Xcode Cloud does not run the signed-app entitlements check or
+  `gitleaks`, and the cloud run is not the gate, so `make test-all` on the
   local Mac is the gate. No UI automation (manual check list below). No
   package scanner while zero external packages exist.
 
