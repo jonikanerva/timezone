@@ -13,7 +13,8 @@ that moment.
 
 ## Audience and environment
 
-- The owner is the user.
+One person, the owner, uses this product.
+
 - The app runs on macOS 27 or later. The app runs in the menu bar only.
 
 ## Core Principles

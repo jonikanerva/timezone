@@ -4,6 +4,21 @@ Technology, commands, and evidence. Use with `DOCTRINE.md` and `CLAUDE.md`.
 
 ## 0. Project shape
 
+- **Hard-line surfaces** (`DOCTRINE.md` → Hard lines):
+  - Stored data that the app cannot fetch again: the stored settings in
+    `UserDefaults` (§5), and the code that encodes and decodes the location
+    list (`SettingsStore`).
+  - Secrets and private data: none in the app, because the app uses no
+    network and holds no credentials. The release credentials stay outside
+    the repository (§15).
+  - Access control and spending: `timezone/timezone.entitlements` and the
+    signing build settings of the `timezone` target (`CODE_SIGN_*`,
+    `ENABLE_APP_SANDBOX`, `ENABLE_HARDENED_RUNTIME`).
+  - The release path and its checks: the release path (§15), `Makefile`,
+    `.swift-format`, `ci_scripts/`, and the Xcode Cloud workflow
+    `Pull Request Gate` (§3).
+- A hard line is about the consequence, not the file path.
+
 - **Shape:** one native macOS menu bar app. Project `timezone.xcodeproj`
   (Xcode 27 `project.xcproj` format), app target `timezone`, shared scheme
   `timezone`. The local Swift package `Packages/TimezoneCore` holds the logic.
@@ -18,18 +33,6 @@ Technology, commands, and evidence. Use with `DOCTRINE.md` and `CLAUDE.md`.
   `Packages/TimezoneCore/Tests/TimezoneCoreTests`. Xcode does not expose
   package test targets in this project, so the project target runs them.
   `swift test` runs the same files in the package.
-- **Project risk:** one user, the owner. A failure shows a wrong time or
-  loses the location list, which the user can add again. No network.
-- **High-class surfaces:**
-  - The stored settings format: the code that encodes and decodes the
-    location list.
-  - `timezone/timezone.entitlements` and the signing build settings of the
-    `timezone` target (`CODE_SIGN_*`, `ENABLE_APP_SANDBOX`,
-    `ENABLE_HARDENED_RUNTIME`).
-  - The release path (§15).
-  - The check gates: `Makefile`, `.swift-format`, `ci_scripts/`, and the
-    Xcode Cloud workflow (§3).
-- Every other surface has the light class.
 - **Critical path:** the main actor, one display frame. The app uses
   `TimezoneCore` for the panel logic. `TimezoneCore` imports no AppKit and no
   SwiftUI.
@@ -115,7 +118,7 @@ state. The app layer injects the time source and the user's time zone.
 | (install)     | `make install`         | the dry-run release build, copied to `/Applications` (§15)               |
 
 The Xcode Cloud workflow `Pull Request Gate` is the full verification run of
-each version to be merged (`DOCTRINE.md` P6 and P9). `make test-all`
+each version to be merged (`DOCTRINE.md` → Checks). `make test-all`
 (`$VERIFY_CMD`) is its local fallback (§3, Xcode Cloud).
 
 **Test count:** `ci_scripts/check-test-count.sh <result bundle>` reads the
@@ -157,7 +160,7 @@ all targets pass. In the sandbox, `nice` prints
 ### Xcode Cloud
 
 - **Gate:** the workflow `Pull Request Gate` is the full verification run of
-  each version to be merged (`DOCTRINE.md` P6 and P9). The contract
+  each version to be merged (`DOCTRINE.md` → Checks). The contract
   requires this run. GitHub does not enforce it (§14). The run uses a clean
   cloud checkout, so no party runs `make test-all` for a PR while Xcode
   Cloud is available. Development stays local: `make light` and the tests
@@ -166,32 +169,32 @@ all targets pass. In the sandbox, `nice` prints
   Gate` and the check `timezone | Pull Request Gate | Test - macOS` are
   success. `gh pr checks <N>` lists the status and the check of the current
   PR head. `gh pr view <N> --json headRefOid` gives that head. Before
-  merge, the lead reads both and records the head SHA with the result. The
-  reviewer does the same for a change with a high-class part. A PR that
-  changes a file other than Markdown and has no `Pull Request Gate` status
-  on its head has a missing run: start the workflow by hand on the PR, in
+  merge, the party that `DOCTRINE.md` → Checks names reads both and records
+  the head SHA with the result. A PR that changes a file other than
+  Markdown and has no `Pull Request Gate` status on its head has a missing
+  run: start the workflow by hand on the PR, in
   Xcode or in App Store Connect. A missing or failed run is FAIL.
 - **Integration base:** for a pull request, Xcode Cloud merges the PR branch
   and its target branch before the build. The GitHub result names only the
   head, so the PR head must contain the current `main`: at the review and
   before merge, `git fetch origin main` succeeds, and then `git merge-base
   --is-ancestor origin/main <head>` exits 0. The head is then the tested
-  integration. The lead, and the reviewer for a change with a high-class
-  part, record both SHAs: the PR head and the fetched `origin/main`. The
+  integration. The party that `DOCTRINE.md` → Checks names records both
+  SHAs: the PR head and the fetched `origin/main`. The
   lead merges one PR at a time. No other merge happens between the final
   `git fetch origin main`, the ancestry check, and the merge. When `main`
   moved, merge `main` into the PR branch (a merge, no rebase) and push
   before the merge. The push starts a new run, and the new run must pass.
 - **No run needed:** a pull request that changes only Markdown files
   (`.md`) starts no `Pull Request Gate` run and needs none (`DOCTRINE.md`
-  P6). Markdown is not an input of the build, the tests, or the gate. The
-  exemption does not cover a change of the workflow (Change, below).
+  → Checks). Markdown is not an input of the build, the tests, or the
+  gate. The exemption does not cover a change of the workflow (Change,
+  below).
 - **Fallback:** when Xcode Cloud is not available, for example when the
   quota of the month is used up or the service is down, the full run is
-  local. The party that `DOCTRINE.md` P9 names (the reviewer for a change
-  with a high-class part, otherwise the lead or the implementer on the
-  lead's instruction) runs `$VERIFY_CMD` once, in a clean checkout of the
-  PR head that contains the current `main`. The party records the head
+  local. The party that `DOCTRINE.md` → Checks names runs `$VERIFY_CMD`
+  once, in a clean checkout of the PR head that contains the current
+  `main`. The party records the head
   SHA, the fetched `origin/main` SHA, and the result. The lead tells the
   owner about the fallback.
 - **Work:** one run does these checks: the lint, the source entitlements
@@ -217,8 +220,6 @@ all targets pass. In the sandbox, `nice` prints
   - String catalogs: when a change adds or changes user-visible text of the
     app, run one build in Xcode (`BuildProject`). The build updates the
     catalogs (§2). Commit the catalog change.
-  - Manual check list (§14): when a change touches the UI, build and run
-    the app locally, and run the list.
 - **Repository parts:** Xcode Cloud runs `xcodebuild` itself, in two steps:
   `build-for-testing`, then `test-without-building`.
   `ci_scripts/ci_post_clone.sh` runs `make lint` and `make
@@ -252,6 +253,8 @@ external package.
 
 ## 4. Performance budgets
 
+Targets. Measure one when the request, `VISION.md`, or a §14 check names it.
+
 UI frame: 16.7 ms at 60 Hz. Cold start, memory, and bundle size: not
 measured yet.
 
@@ -269,7 +272,7 @@ measured yet.
 
 ## 6. Approved dependencies
 
-None. A new package needs the P2 assessment in its PR and an entry here.
+None. A new package needs a one-line reason in its PR and an entry here.
 
 ## 7. Reject list
 
@@ -315,7 +318,7 @@ is the only type that imports ServiceManagement.
 
 - Apple Human Interface Guidelines for macOS. System controls only. Each
   control has an accessibility label. The keyboard opens and closes the
-  popover. No UI automation: the manual check list in §14 replaces it.
+  popover. No UI automation. §14 holds an optional manual check list.
 
 ## 12. Best practices source
 
@@ -323,27 +326,46 @@ Apple developer documentation and the Xcode `DocumentationSearch` tool.
 
 ## 13. Scoped exceptions
 
-None.
+Do not weaken a rule or check to make a change pass. Only the owner approves
+an exception. Record each lasting exception as one row. No ADR is required.
+
+| Rule or check (scope) | Reason (substitute evidence, approving PR) | Expiry or reassessment condition |
+| --------------------- | ------------------------------------------ | -------------------------------- |
+| _(none)_              | —                                          | —                                |
 
 ## 14. Applicability and evidence
 
-- P1, P6: acceptance criteria and check results in the PR.
-- P3, P5, P6: the `Pull Request Gate` run on the PR head (lint, source
-  entitlements check, zero-warning build, Swift Testing with at least one
-  test), or its local fallback `make test-all` (§3, Xcode Cloud). The
-  implementer adds `make light` (`gitleaks git` over committed history)
-  and each triggered check of §3, Xcode Cloud, "Tests that CI does not
-  run".
+Evidence for a change is these checks and a test of the promised behaviour
+(`DOCTRINE.md` → Checks). Run the fast check while you work. Run the full
+check once on the version to merge: the required CI run named here, or
+`$VERIFY_CMD`. A failed or missing required check blocks the merge. An
+unavailable tool is a gap, not a pass.
+
+- **Fast check:** `make light` (§3).
+- **Full check:** the Xcode Cloud workflow `Pull Request Gate` on the PR
+  head (lint, source entitlements check, zero-warning build, Swift Testing
+  with at least one test). Its local fallback is `make test-all`
+  (`$VERIFY_CMD`). A PR that changes only Markdown needs no run (§3, Xcode
+  Cloud).
+- **Security:** `gitleaks git` over committed history (`make light` and
+  `make test-all`) and the entitlements check (`make entitlements`, §3).
+- **Interfaces and journeys:** Swift Testing for the promised behaviour.
+  Migration and recovery tests when the stored settings format changes (§5,
+  §15). Each check of §3, Xcode Cloud, "Tests that CI does not run" that a
+  change triggers. Run the manual check list below when the request names
+  it.
+- **Release:** after release, the version on GitHub Releases and the §15
+  after-release checks.
 - **CI:** the Xcode Cloud workflow `Pull Request Gate` is the only CI and
   the gate (§3, Xcode Cloud).
 - **Gaps:** GitHub does not enforce the gate: the repository has no
   required check, so the lead checks the gate before merge. No UI
-  automation (manual check list below). No package scanner while zero
-  external packages exist. The checks of §3, Xcode Cloud, "Tests that CI
-  does not run" run only on the local Mac.
+  automation. No package scanner while zero external packages exist. The
+  checks of §3, Xcode Cloud, "Tests that CI does not run" run only on the
+  local Mac.
 
-**Manual check list** (macOS 27.2, run when a change touches the UI; §3,
-Xcode Cloud, "Tests that CI does not run"):
+**Manual check list** (macOS 27.2). The list is optional. Run it when the
+request names it. The list needs a local build and run of the app.
 
 1. The app launches.
 2. A click on the item opens the popover. A click on the item, elsewhere in
