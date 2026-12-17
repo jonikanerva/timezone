@@ -202,8 +202,8 @@ all targets pass. In the sandbox, `nice` prints
   test count check. A passed run takes about 2.5 minutes.
 - **Workflow:** the workflow `Pull Request Gate` of the Xcode Cloud product
   `timezone`. Apple's server holds the workflow, not the repository, so the
-  PR that changes the workflow records the change. Xcode 27.2 on macOS
-  27.2.1, with no clean build. One action, `Test - macOS`, uses the scheme
+  PR that changes the workflow records the change. Xcode 27.3 on macOS
+  27.3, with no clean build. One action, `Test - macOS`, uses the scheme
   `timezone`. A run starts when a pull request that targets `main` opens or
   gets a push. A newer run cancels an older run of the same pull request.
   The open of a draft pull request starts no run. The workflow has no
