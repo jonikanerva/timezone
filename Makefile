@@ -4,8 +4,8 @@ SHELL := /bin/bash
 .SHELLFLAGS := -eu -o pipefail -c
 .DEFAULT_GOAL := light
 
-XCODE_VERSION := Xcode 27.2
-XCODE_BUILD := Build version 27B52
+XCODE_VERSION := Xcode 27.3
+XCODE_BUILD := Build version 27C47
 GITLEAKS_VERSION := 8.30.1
 
 PROJECT := timezone.xcodeproj

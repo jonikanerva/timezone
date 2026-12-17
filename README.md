@@ -45,7 +45,7 @@ The app has been notarized by Apple.
 You need:
 
 - macOS 27 or later.
-- Xcode 27.2 (build 27B52).
+- Xcode 27.3 (build 27C47).
 - [mise](https://mise.jdx.dev) (`brew install mise`).
 
 Steps:

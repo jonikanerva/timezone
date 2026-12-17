@@ -44,7 +44,7 @@ Technology, commands, and evidence. Use with `DOCTRINE.md` and `CLAUDE.md`.
 
 ## 1. Language and runtime
 
-- **Toolchain:** Xcode 27.2 (build 27B52), Swift 6.4.2, macOS 27.2 SDK,
+- **Toolchain:** Xcode 27.3 (build 27C47), Swift 6.4.4, macOS 27.3 SDK,
   `swift-format` 6.4.4 from the Xcode toolchain.
 - **Language mode:** `SWIFT_VERSION = 6.0`, `SWIFT_STRICT_CONCURRENCY =
   complete`, `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor` in the app target.
@@ -202,8 +202,8 @@ all targets pass. In the sandbox, `nice` prints
   test count check. A passed run takes about 2.5 minutes.
 - **Workflow:** the workflow `Pull Request Gate` of the Xcode Cloud product
   `timezone`. Apple's server holds the workflow, not the repository, so the
-  PR that changes the workflow records the change. Xcode 27.2 on macOS
-  27.2.1, with no clean build. One action, `Test - macOS`, uses the scheme
+  PR that changes the workflow records the change. Xcode 27.3 on macOS
+  27.3, with no clean build. One action, `Test - macOS`, uses the scheme
   `timezone`. A run starts when a pull request that targets `main` opens or
   gets a push. A newer run cancels an older run of the same pull request.
   The open of a draft pull request starts no run. The workflow has no
@@ -246,7 +246,7 @@ all targets pass. In the sandbox, `nice` prints
   Xcode Cloud products use the same quota. To keep the runs few, push to a
   PR only after `make light` passes, and push related commits together.
 
-**Freshness and vulnerability checks:** compare Xcode 27.2 (27B52) with
+**Freshness and vulnerability checks:** compare Xcode 27.3 (27C47) with
 the latest stable Xcode release and with Apple security releases. Zero
 external packages, so no package scanner is needed. Add one with the first
 external package.
